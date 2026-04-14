@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartShift — Milestone Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+      color: #111827;
+      background: #fff;
+      -webkit-font-smoothing: antialiased;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 4px; }
+
+    #app { display: flex; flex-direction: column; height: 100vh; }
+
+    /* ── Header ── */
+    #page-header {
+      flex-shrink: 0;
+      padding: 18px 24px 0;
+      background: #fff;
+    }
+    #page-header h1 { font-size: 20px; font-weight: 700; color: #111827; margin-bottom: 12px; }
+    #controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #legend-bar {
+      display: flex; gap: 16px; align-items: center;
+      padding: 8px 0;
+      margin-top: 8px;
+      border-bottom: 1px solid #E5E7EB;
+    }
+    .legend-label { font-size: 11px; color: #9CA3AF; font-weight: 500; text-transform: uppercase; letter-spacing: 0.4px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #6B7280; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+    #stats-area { margin-left: auto; display: flex; gap: 6px; }
+    .stat-pill {
+      font-size: 12px; border-radius: 20px;
+      padding: 3px 9px; font-weight: 500;
+    }
+
+    /* ── Controls ── */
+    .ctl-select-wrap { position: relative; display: flex; align-items: center; }
+    .ctl-select-wrap .ctl-icon { position: absolute; left: 9px; color: #6B7280; line-height: 0; }
+    .ctl-select-wrap select {
+      appearance: none; padding: 6px 26px 6px 28px;
+      border: 1px solid #E5E7EB; border-radius: 6px;
+      font-size: 13px; color: #374151; font-weight: 500;
+      background: #fff; cursor: pointer; font-family: inherit;
+    }
+    .ctl-select-wrap .ctl-arrow { position: absolute; right: 8px; color: #9CA3AF; font-size: 10px; pointer-events: none; }
+    .ctl-divider { width: 1px; height: 20px; background: #E5E7EB; flex-shrink: 0; }
+    .region-btn {
+      padding: 5px 10px; border-radius: 6px; border: 1px solid #E5E7EB;
+      background: #fff; color: #6B7280; font-size: 12px; cursor: pointer;
+      font-family: inherit; display: flex; align-items: center; gap: 4px;
+      transition: all 0.1s;
+    }
+    .region-btn.active { font-weight: 600; }
+    .region-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+    .ctl-btn {
+      padding: 5px 10px; border: 1px solid #E5E7EB; border-radius: 6px;
+      background: #fff; color: #6B7280; font-size: 12px; cursor: pointer; font-family: inherit;
+    }
+    .ctl-btn:hover { background: #F9FAFB; }
+
+    /* ── Table container ── */
+    #table-wrap {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+    }
+    table {
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    /* Sticky header rows */
+    thead tr:nth-child(1) th { position: sticky; top: 0;  z-index: 20; }
+    thead tr:nth-child(2) th { position: sticky; top: 30px; z-index: 20; }
+    thead tr:nth-child(3) th { position: sticky; top: 62px; z-index: 20; }
+
+    /* Sticky left cols in thead get higher z */
+    thead th.sc { z-index: 30 !important; }
+
+    /* Row hover */
+    tbody tr.ms-row:hover td { background: #F9FAFB !important; }
+    tbody tr.ms-row:hover td.sc-cell { background: #F9FAFB !important; }
+    tbody tr.col-row { cursor: pointer; }
+    tbody tr.col-row:hover td { background: #F3F4F6 !important; }
+
+    /* Milestone chip */
+    .chip {
+      display: flex; align-items: center; gap: 5px;
+      border-radius: 5px; padding: 3px 8px;
+      font-size: 11px; font-weight: 500; line-height: 1.4;
+      user-select: none; white-space: nowrap;
+    }
+    .chip-diamond {
+      width: 6px; height: 6px; border-radius: 1px;
+      transform: rotate(45deg); flex-shrink: 0; opacity: 0.75;
+    }
+    .now-badge {
+      background: #F59E0B; color: #fff; border-radius: 3px;
+      padding: 1px 5px; font-size: 10px; font-weight: 600;
+    }
+    .region-vertical {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.4px; margin-top: 4px;
+    }
+    .status-badge {
+      display: inline-block; font-size: 10px; border-radius: 3px;
+      padding: 1px 5px; font-weight: 500; margin-top: 4px;
+    }
+    .avatar {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: 700; color: #fff; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="page-header">
+    <h1>Milestone Report</h1>
+    <div id="controls"></div>
+    <div id="legend-bar">
+      <span class="legend-label">Legend:</span>
+      <div class="legend-item"><div class="legend-swatch" style="background:#DCFCE7;border:1px solid #86EFAC;"></div>Completed</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#FEF3C7;border:1px solid #FCD34D;"></div>Due This Week</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#EFF6FF;border:1px solid #BFDBFE;"></div>Upcoming</div>
+      <div class="legend-item"><div class="legend-swatch" style="background:#F3F4F6;border:1px solid #E5E7EB;"></div>Planned</div>
+      <div id="stats-area"></div>
+    </div>
+  </div>
+  <div id="table-wrap">
+    <table id="report-table">
+      <thead id="t-head"></thead>
+      <tbody id="t-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════
+   DATA & HELPERS
+═══════════════════════════════════════════════════════════════════════════ */
+const TODAY     = new Date("2026-04-14");
+const addDays   = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+const weekStart = d => {
+  const r = new Date(d); r.setHours(0,0,0,0);
+  const day = r.getDay();
+  r.setDate(r.getDate() - (day === 0 ? 6 : day - 1));
+  return r;
+};
+const THIS_WEEK = weekStart(TODAY);
+const sameWeek  = (d, ws) => d >= ws && d < addDays(ws, 7);
+const isPast    = d => d < THIS_WEEK;
+const fmtDay    = d => d.toLocaleDateString("en-US", { month:"short", day:"numeric" });
+const fmtMonth  = d => d.toLocaleDateString("en-US", { month:"short", year:"2-digit" });
+const esc       = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+const RANGES = {
+  "This Quarter":   [new Date("2026-04-01"), new Date("2026-06-30")],
+  "H1 2026":        [new Date("2026-01-01"), new Date("2026-06-30")],
+  "H2 2026":        [new Date("2026-07-01"), new Date("2026-12-31")],
+  "Full Year 2026": [new Date("2026-01-01"), new Date("2026-12-31")],
+  "All Projects":   [new Date("2025-06-01"), new Date("2026-09-30")],
+};
+
+const MS_TPL = [
+  { name:"Stakeholder Kickoff",  day:0  },
+  { name:"Discovery Sign-Off",   day:14 },
+  { name:"Config Sign-Off",      day:35 },
+  { name:"Integration Sign-Off", day:56 },
+  { name:"Pilot Launch",         day:70 },
+  { name:"Production Cutover",   day:77 },
+  { name:"Hypercare Closure",    day:84 },
+];
+
+const REGION_COLOR = { Americas:"#6366F1", Europe:"#0EA5E9", Asia:"#F59E0B", Australia:"#10B981" };
+const OWNER_COLOR  = { "Lalit Kumar":"#8B5CF6","Sarah Chen":"#EC4899","Marcus Webb":"#0EA5E9","Priya Patel":"#F59E0B" };
+const REGIONS = ["Americas","Europe","Asia","Australia"];
+
+const RAW = [
+  { id:1,  co:"Walmart Inc.",           proj:"Retail Flex Workforce Launch",       region:"Americas",  status:"COMPLETED",   start:"2025-08-04", owner:"Lalit Kumar"  },
+  { id:2,  co:"Target Corporation",     proj:"Seasonal Staffing Platform",          region:"Americas",  status:"IN_PROGRESS", start:"2026-03-16", owner:"Sarah Chen"   },
+  { id:3,  co:"Amazon Logistics",       proj:"Last-Mile Delivery Workforce",        region:"Americas",  status:"COMPLETED",   start:"2025-07-07", owner:"Lalit Kumar"  },
+  { id:4,  co:"Chick-fil-A Corporate",  proj:"Restaurant Crew Platform",            region:"Americas",  status:"PLANNING",    start:"2026-05-12", owner:"Sarah Chen"   },
+  { id:5,  co:"Marriott International", proj:"Hotel Operations Staff Deployment",   region:"Americas",  status:"IN_PROGRESS", start:"2026-02-09", owner:"Lalit Kumar"  },
+  { id:6,  co:"United Airlines",        proj:"Ground Operations Crew Platform",     region:"Americas",  status:"COMPLETED",   start:"2025-09-01", owner:"Sarah Chen"   },
+  { id:7,  co:"Walgreens",              proj:"Pharmacy Support Workforce",          region:"Americas",  status:"IN_PROGRESS", start:"2026-03-23", owner:"Sarah Chen"   },
+  { id:8,  co:"FedEx Ground",           proj:"Package Handler Network Launch",      region:"Americas",  status:"PLANNING",    start:"2026-06-08", owner:"Sarah Chen"   },
+  { id:9,  co:"Dollar General",         proj:"Store Associate Program",             region:"Americas",  status:"IN_PROGRESS", start:"2026-02-23", owner:"Lalit Kumar"  },
+  { id:10, co:"CVS Health",             proj:"In-Store Workforce Flex Program",     region:"Americas",  status:"COMPLETED",   start:"2025-10-06", owner:"Lalit Kumar"  },
+  { id:11, co:"Tesco PLC",              proj:"UK Distribution Workforce",           region:"Europe",    status:"IN_PROGRESS", start:"2026-03-09", owner:"Marcus Webb"  },
+  { id:12, co:"Deutsche Post DHL",      proj:"European Logistics Staff Platform",   region:"Europe",    status:"PLANNING",    start:"2026-05-26", owner:"Marcus Webb"  },
+  { id:13, co:"Compass Group UK",       proj:"Catering Workforce Platform",         region:"Europe",    status:"COMPLETED",   start:"2025-06-09", owner:"Marcus Webb"  },
+  { id:14, co:"Deliveroo UK",           proj:"Rider Partner Program",              region:"Europe",    status:"IN_PROGRESS", start:"2026-04-06", owner:"Marcus Webb"  },
+  { id:15, co:"Sodexo Europe",          proj:"Facilities Staff Network",            region:"Europe",    status:"PLANNING",    start:"2026-06-22", owner:"Marcus Webb"  },
+  { id:16, co:"Carrefour Group",        proj:"Hypermarket Flex Workforce",          region:"Europe",    status:"COMPLETED",   start:"2025-08-11", owner:"Marcus Webb"  },
+  { id:17, co:"Primark Operations",     proj:"Retail Floor Staffing Platform",      region:"Europe",    status:"IN_PROGRESS", start:"2026-03-30", owner:"Marcus Webb"  },
+  { id:18, co:"Grab Holdings",          proj:"Driver & Courier Platform",          region:"Asia",      status:"COMPLETED",   start:"2025-07-14", owner:"Priya Patel"  },
+  { id:19, co:"SM Supermalls",          proj:"Mall Operations Workforce",          region:"Asia",      status:"IN_PROGRESS", start:"2026-03-16", owner:"Priya Patel"  },
+  { id:20, co:"Jollibee Foods",         proj:"Restaurant Staff Network",           region:"Asia",      status:"PLANNING",    start:"2026-05-19", owner:"Priya Patel"  },
+  { id:21, co:"Hong Kong Disneyland",   proj:"Park Operations Crew Deployment",    region:"Asia",      status:"IN_PROGRESS", start:"2026-02-16", owner:"Priya Patel"  },
+  { id:22, co:"Samsung SDI",            proj:"Manufacturing Support Workforce",    region:"Asia",      status:"COMPLETED",   start:"2025-09-08", owner:"Priya Patel"  },
+  { id:23, co:"Woolworths Group",       proj:"Supermarket Flex Workforce",         region:"Australia", status:"IN_PROGRESS", start:"2026-04-06", owner:"Priya Patel"  },
+  { id:24, co:"Qantas Ground Services", proj:"Airport Operations Crew Platform",   region:"Australia", status:"COMPLETED",   start:"2025-10-13", owner:"Priya Patel"  },
+  { id:25, co:"JB Hi-Fi",              proj:"Retail Store Associates Program",    region:"Australia", status:"PLANNING",    start:"2026-06-29", owner:"Priya Patel"  },
+];
+
+const PROJECTS = RAW.map(p => ({
+  ...p,
+  milestones: MS_TPL.map(m => ({ name: m.name, date: addDays(new Date(p.start), m.day) })),
+}));
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════════════════ */
+const state = { expandedRegions:{}, range:"This Quarter", regionFilter:"All" };
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LAYOUT CONSTANTS
+═══════════════════════════════════════════════════════════════════════════ */
+const CW = { region:88, customer:152, project:192, owner:126 };
+const CL = {
+  region:0,
+  customer: CW.region,
+  project:  CW.region + CW.customer,
+  owner:    CW.region + CW.customer + CW.project,
+};
+const FIXED_W = CW.region + CW.customer + CW.project + CW.owner;
+const WK_W    = 114;
+const B       = "1px solid #E5E7EB";
+const HDR_BG  = "#FAFAFA";
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   WEEK GENERATION
+═══════════════════════════════════════════════════════════════════════════ */
+function getWeeks(rs, re) {
+  const weeks = []; let cur = weekStart(rs);
+  while (cur <= re) { weeks.push(new Date(cur)); cur = addDays(cur, 7); }
+  return weeks;
+}
+
+function getMonthGroups(weeks) {
+  const groups = []; let cur = null, span = 0;
+  weeks.forEach(w => {
+    const m = fmtMonth(w);
+    if (m !== cur) { if (cur) groups.push({ label: cur, span }); cur = m; span = 1; }
+    else span++;
+  });
+  if (cur) groups.push({ label: cur, span });
+  return groups;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ROW BUILDER
+═══════════════════════════════════════════════════════════════════════════ */
+function buildRows(expandedRegions, rs, re) {
+  const out = [];
+  for (const region of REGIONS) {
+    const rProjects = PROJECTS.filter(p => p.region === region);
+    const isExp = !!expandedRegions[region];
+    const viewMs = rProjects.flatMap(p => p.milestones.filter(m => m.date >= rs && m.date <= re));
+    if (!isExp) {
+      out.push({ type:"collapsed", region, projects:rProjects, msCount:viewMs.length });
+      continue;
+    }
+    const regionRows = [];
+    for (const proj of rProjects) {
+      const pMs = proj.milestones.filter(m => m.date >= rs && m.date <= re);
+      const display = pMs.length > 0 ? pMs : [null];
+      display.forEach((ms, i) =>
+        regionRows.push({ type:"ms", proj, ms, isFirstForProj:i===0, projSpan:display.length })
+      );
+    }
+    if (regionRows.length > 0) {
+      regionRows[0].showRegion  = true;
+      regionRows[0].region      = region;
+      regionRows[0].regionSpan  = regionRows.length;
+    }
+    out.push(...regionRows);
+  }
+  return out;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CHIP STYLE
+═══════════════════════════════════════════════════════════════════════════ */
+function chipCSS(proj, msDate) {
+  if (proj.status === "PLANNING")
+    return { bg:"#F3F4F6", color:"#6B7280", border:"#E5E7EB" };
+  if (proj.status === "COMPLETED" || isPast(msDate))
+    return { bg:"#DCFCE7", color:"#166534", border:"#86EFAC" };
+  if (sameWeek(msDate, THIS_WEEK))
+    return { bg:"#FEF3C7", color:"#92400E", border:"#FCD34D" };
+  return { bg:"#EFF6FF", color:"#1E40AF", border:"#BFDBFE" };
+}
+
+function statusBadgeStyle(status) {
+  if (status === "COMPLETED")   return "background:#DCFCE7;color:#166534;border:1px solid #86EFAC;";
+  if (status === "IN_PROGRESS") return "background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;";
+  return "background:#F3F4F6;color:#6B7280;border:1px solid #E5E7EB;";
+}
+function statusLabel(s) {
+  return s === "COMPLETED" ? "Completed" : s === "IN_PROGRESS" ? "In Progress" : "Planning";
+}
+function initials(name) { return name.split(" ").map(n=>n[0]).join(""); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HTML BUILDERS
+═══════════════════════════════════════════════════════════════════════════ */
+function sc(col, bg="#fff", extra="") {
+  return `position:sticky;left:${CL[col]}px;z-index:3;background:${bg};` +
+    `min-width:${CW[col]}px;max-width:${CW[col]}px;width:${CW[col]}px;` +
+    `border-right:${B};border-bottom:${B};padding:0 10px;vertical-align:middle;` +
+    `overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${extra}`;
+}
+function scH(col, bg=HDR_BG) {
+  return sc(col, bg, "border-top:"+B+";") + "font-weight:600;color:#374151;font-size:12px;";
+}
+function wkTD(isToday) {
+  return `border-right:${B};border-bottom:${B};padding:4px 5px;vertical-align:top;` +
+    `min-width:${WK_W}px;width:${WK_W}px;max-width:${WK_W}px;` +
+    (isToday ? "background:#FFFBEB;" : "background:#fff;");
+}
+
+function buildHead(weeks) {
+  const monthGroups = getMonthGroups(weeks);
+
+  /* Row 1 — "Time period" badge */
+  const r1Fixed = ["region","customer","project","owner"].map((col,i) =>
+    `<th class="sc" style="${scH(col)}${col==="owner"?"border-right:2px solid #D1D5DB;":""}" rowspan="1"></th>`
+  ).join("");
+  const r1Time = `<th colspan="${weeks.length}" style="background:${HDR_BG};border-top:${B};border-right:${B};border-bottom:${B};padding:6px 12px;text-align:left;">
+    <span style="display:inline-block;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;border-radius:5px;padding:2px 10px;font-size:12px;font-weight:600;">Time period</span>
+  </th>`;
+
+  /* Row 2 — column labels + month groups */
+  const r2Fixed = `
+    <th class="sc" style="${scH("region")}border-bottom:${B};">Region</th>
+    <th class="sc" style="${scH("customer")}border-bottom:${B};">Customer</th>
+    <th class="sc" style="${scH("project")}border-bottom:${B};">Project Name</th>
+    <th class="sc" style="${scH("owner")}border-bottom:${B};border-right:2px solid #D1D5DB;">Proj Owner</th>`;
+  const r2Months = monthGroups.map(mg =>
+    `<th colspan="${mg.span}" style="background:#F9FAFB;border-right:${B};border-bottom:${B};border-top:none;text-align:center;font-size:12px;font-weight:600;color:#374151;padding:6px 4px;">${esc(mg.label)}</th>`
+  ).join("");
+
+  /* Row 3 — week dates */
+  const r3Fixed = ["region","customer","project","owner"].map(col =>
+    `<th class="sc" style="${sc(col,HDR_BG,"border-top:none;border-bottom:"+B+";font-weight:600;color:#374151;font-size:12px;")}${col==="owner"?"border-right:2px solid #D1D5DB;":""}"></th>`
+  ).join("");
+  const r3Weeks = weeks.map(w => {
+    const isToday = sameWeek(TODAY, w);
+    const content = isToday
+      ? `<span class="now-badge">NOW</span>`
+      : esc(fmtDay(w));
+    return `<th style="border-right:${B};border-bottom:${B};border-top:none;text-align:center;font-size:11px;font-weight:500;white-space:nowrap;padding:5px 2px;color:${isToday?"#92400E":"#9CA3AF"};background:${isToday?"#FFFBEB":HDR_BG};">${content}</th>`;
+  }).join("");
+
+  return `<tr>${r1Fixed}${r1Time}</tr><tr>${r2Fixed}${r2Months}</tr><tr>${r3Fixed}${r3Weeks}</tr>`;
+}
+
+function buildBody(rows, weeks, rs, re) {
+  if (rows.length === 0)
+    return `<tr><td colspan="${4+weeks.length}" style="text-align:center;padding:60px;color:#9CA3AF;font-size:14px;">No milestones for this selection.</td></tr>`;
+
+  return rows.map(row => {
+    if (row.type === "collapsed") return collapsedRowHTML(row, weeks, rs, re);
+    return msRowHTML(row, weeks);
+  }).join("");
+}
+
+function collapsedRowHTML(row, weeks, rs, re) {
+  const rc = REGION_COLOR[row.region];
+  const badge = row.msCount > 0
+    ? `<span style="background:${rc}14;color:${rc};border:1px solid ${rc}30;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:600;">${row.msCount} milestones</span>`
+    : "";
+
+  const wkCells = weeks.map(w => {
+    const isToday = sameWeek(TODAY, w);
+    const count = row.projects.reduce((s,p) =>
+      s + p.milestones.filter(m => m.date>=rs && m.date<=re && sameWeek(m.date,w)).length, 0);
+    const badge = count > 0
+      ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:${rc}18;color:${rc};font-size:11px;font-weight:700;">${count}</span>`
+      : "";
+    return `<td style="${wkTD(isToday)}text-align:center;vertical-align:middle;">${badge}</td>`;
+  }).join("");
+
+  return `<tr class="col-row" data-region="${esc(row.region)}">
+    <td colspan="4" style="position:sticky;left:0;z-index:5;background:#FAFAFA;min-width:${FIXED_W}px;width:${FIXED_W}px;border-bottom:${B};border-right:2px solid #D1D5DB;padding:0 12px;height:36px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M3.5 2L7 5L3.5 8" stroke="#9CA3AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        <span style="width:8px;height:8px;border-radius:50%;background:${rc};display:inline-block;flex-shrink:0;"></span>
+        <span style="font-weight:600;color:#111827;">${esc(row.region)}</span>
+        <span style="color:#9CA3AF;">·</span>
+        <span style="color:#6B7280;">${row.projects.length} projects</span>
+        ${badge}
+      </div>
+    </td>${wkCells}</tr>`;
+}
+
+function msRowHTML(row, weeks) {
+  const { proj, ms, showRegion, regionSpan, isFirstForProj, projSpan } = row;
+  const rc = REGION_COLOR[proj.region];
+  let cells = "";
+
+  /* Region cell */
+  if (showRegion) {
+    cells += `<td rowspan="${regionSpan}" class="sc-cell" data-region="${esc(row.region)}"
+      style="position:sticky;left:${CL.region}px;z-index:3;background:#fff;min-width:${CW.region}px;max-width:${CW.region}px;width:${CW.region}px;border-right:${B};border-bottom:${B};padding:8px 6px 0;vertical-align:top;cursor:pointer;border-left:3px solid ${rc};">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5L5 7L8 3.5" stroke="#9CA3AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        <span class="region-vertical" style="color:${rc};">${esc(row.region)}</span>
+      </div>
+    </td>`;
+  }
+
+  /* Customer + Project + Owner (first milestone row of each project) */
+  if (isFirstForProj) {
+    const oc = OWNER_COLOR[proj.owner] || "#6B7280";
+    cells += `
+    <td rowspan="${projSpan}" style="position:sticky;left:${CL.customer}px;z-index:3;background:#fff;min-width:${CW.customer}px;max-width:${CW.customer}px;width:${CW.customer}px;border-right:${B};border-bottom:${B};padding:10px 10px 0;vertical-align:top;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">
+      <span style="font-weight:500;color:#111827;font-size:12px;">${esc(proj.co)}</span>
+    </td>
+    <td rowspan="${projSpan}" style="position:sticky;left:${CL.project}px;z-index:3;background:#fff;min-width:${CW.project}px;max-width:${CW.project}px;width:${CW.project}px;border-right:${B};border-bottom:${B};padding:10px 10px 0;vertical-align:top;overflow:hidden;">
+      <div style="color:#374151;font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(proj.proj)}</div>
+      <span class="status-badge" style="${statusBadgeStyle(proj.status)}">${statusLabel(proj.status)}</span>
+    </td>
+    <td rowspan="${projSpan}" style="position:sticky;left:${CL.owner}px;z-index:3;background:#fff;min-width:${CW.owner}px;max-width:${CW.owner}px;width:${CW.owner}px;border-right:2px solid #D1D5DB;border-bottom:${B};padding:9px 10px 0;vertical-align:top;overflow:hidden;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div class="avatar" style="background:${oc};">${esc(initials(proj.owner))}</div>
+        <span style="font-size:12px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(proj.owner)}</span>
+      </div>
+    </td>`;
+  }
+
+  /* Week cells */
+  const wkCells = weeks.map(w => {
+    const isToday = sameWeek(TODAY, w);
+    const hit = ms && sameWeek(ms.date, w);
+    let chip = "";
+    if (hit) {
+      const cs = chipCSS(proj, ms.date);
+      chip = `<div class="chip" style="background:${cs.bg};color:${cs.color};border:1px solid ${cs.border};" title="${esc(ms.name)} · ${esc(ms.date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}))}">
+        <span class="chip-diamond" style="background:${cs.color};"></span>${esc(ms.name)}
+      </div>`;
+    }
+    return `<td style="${wkTD(isToday)}">${chip}</td>`;
+  }).join("");
+
+  return `<tr class="ms-row">${cells}${wkCells}</tr>`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONTROLS BUILDER
+═══════════════════════════════════════════════════════════════════════════ */
+function buildControls() {
+  const rangeOpts = Object.keys(RANGES).map(r =>
+    `<option${r===state.range?" selected":""}>${esc(r)}</option>`
+  ).join("");
+
+  const regionBtns = ["All",...REGIONS].map(r => {
+    const active = state.regionFilter === r;
+    const rc = REGION_COLOR[r];
+    const activeBorder = rc ? `1px solid ${rc}` : "1px solid #374151";
+    const activeBg = rc ? `${rc}14` : "#F3F4F6";
+    const activeColor = rc || "#374151";
+    const dot = rc ? `<span class="region-dot" style="background:${rc};"></span>` : "";
+    return `<button class="region-btn${active?" active":""}" data-region-filter="${r}"
+      style="${active?`border:${activeBorder};background:${activeBg};color:${activeColor};font-weight:600;`:""}">
+      ${dot}${esc(r)}</button>`;
+  }).join("");
+
+  document.getElementById("controls").innerHTML = `
+    <div class="ctl-select-wrap">
+      <span class="ctl-icon">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1.5" y="2.5" width="10" height="9" rx="1.5" stroke="#6B7280" stroke-width="1.3"/><path d="M1.5 5.5h10M4.5 1v3M8.5 1v3" stroke="#6B7280" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </span>
+      <select id="range-select">${rangeOpts}</select>
+      <span class="ctl-arrow">▼</span>
+    </div>
+    <div class="ctl-divider"></div>
+    <div style="display:flex;gap:4px;align-items:center;">${regionBtns}</div>
+    <div class="ctl-divider"></div>
+    <button class="ctl-btn" id="btn-expand">Expand All</button>
+    <button class="ctl-btn" id="btn-collapse">Collapse All</button>`;
+}
+
+function buildStats() {
+  const [rs, re] = RANGES[state.range];
+  const inView = PROJECTS
+    .filter(p => state.regionFilter==="All" || p.region===state.regionFilter)
+    .flatMap(p => p.milestones.filter(m => m.date>=rs && m.date<=re));
+  const completed = inView.filter(m => {
+    const p = PROJECTS.find(pr => pr.milestones.includes(m));
+    return p && (p.status==="COMPLETED" || isPast(m.date));
+  }).length;
+  document.getElementById("stats-area").innerHTML = `
+    <span class="stat-pill" style="color:#6366F1;background:#6366F114;border:1px solid #6366F130;">${inView.length} milestones in view</span>
+    <span class="stat-pill" style="color:#10B981;background:#10B98114;border:1px solid #10B98130;">${completed} completed</span>`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RENDER
+═══════════════════════════════════════════════════════════════════════════ */
+function render() {
+  const [rs, re] = RANGES[state.range];
+  const weeks = getWeeks(rs, re);
+
+  const allRows = buildRows(state.expandedRegions, rs, re);
+  const rows = state.regionFilter === "All"
+    ? allRows
+    : allRows.filter(r => r.type==="collapsed" ? r.region===state.regionFilter : r.proj.region===state.regionFilter);
+
+  document.getElementById("t-head").innerHTML = buildHead(weeks);
+  document.getElementById("t-body").innerHTML  = buildBody(rows, weeks, rs, re);
+  buildControls();
+  buildStats();
+  attachEvents();
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   EVENTS (delegation on static containers)
+═══════════════════════════════════════════════════════════════════════════ */
+function attachEvents() {
+  /* Range select */
+  const sel = document.getElementById("range-select");
+  if (sel) sel.addEventListener("change", e => { state.range = e.target.value; render(); });
+
+  /* Expand/Collapse all */
+  const exp = document.getElementById("btn-expand");
+  const col = document.getElementById("btn-collapse");
+  if (exp) exp.addEventListener("click", () => {
+    REGIONS.forEach(r => state.expandedRegions[r] = true); render();
+  });
+  if (col) col.addEventListener("click", () => {
+    state.expandedRegions = {}; render();
+  });
+
+  /* Region filter buttons */
+  document.querySelectorAll("[data-region-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.regionFilter = btn.dataset.regionFilter; render();
+    });
+  });
+}
+
+/* Region toggle via event delegation on table body */
+document.getElementById("t-body").addEventListener("click", e => {
+  const cell = e.target.closest("[data-region]");
+  if (!cell) return;
+  const region = cell.dataset.region;
+  state.expandedRegions[region] = !state.expandedRegions[region];
+  render();
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════════════════ */
+render();
+</script>
+</body>
+</html>
